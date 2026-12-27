@@ -36,7 +36,7 @@
     "@t3-oss/env-nextjs": "^0.13.11",
     "@tanstack/react-virtual": "^3.15.4",
     "@vercel/analytics": "^2.0.1",
-    "better-auth": "1.7.31",
+    "better-auth": "1.7.32",
     "next": "16.5.3",
     "niconico-embed-player": "0.1.2",
     "pg": "^8.23.1",
