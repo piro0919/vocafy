@@ -411,6 +411,31 @@ html:has([data-dock-arc]:is(:hover, :active)) [data-dock-arc]:is(:hover, :active
   color: var(--foreground);
 }
 
+/*
+ * 曲の行。画面の外にあるあいだは、ブラウザに中身の描画を後回しにさせる（content-visibility）。画面の外の字の書体まで
+ * 開いたときに読み込んでいて、DECO＊27 の画面では字の通信の7割ほどが見えていない行の分だった（2026-12-30）。
+ * 描く前の高さは描いたあとと同じにする。ずれると、流している行や年の札へ送る位置が狂う（e2e/song-rows.spec.ts が確かめる）。
+ * 後回しにする行は、はみ出した分が切れる。ハートの音符が舞うあいだと、フォーカスの枠が出ているあいだは外す
+ */
+@utility song-row {
+  content-visibility: auto;
+  &:focus-within,
+  &:has([data-heart-notes]) {
+    content-visibility: visible;
+  }
+}
+/* 表紙つきの行（SongItem）の中身の高さ。表紙（16:9）と上下の余白（p-1.5） */
+@utility song-row-cover {
+  contain-intrinsic-block-size: auto calc(var(--spacing-thumb) * 9 / 16 + --spacing(3));
+}
+/* ボカロPの画面の行（SongRow）の中身の高さ。字の2行と上下の余白（py-2） */
+@utility song-row-text {
+  contain-intrinsic-block-size: auto
+    calc(
+      var(--text-sm) * var(--text-sm--line-height) + var(--text-xs) * var(--text-xs--line-height) +
+        --spacing(4)
+    );
+}
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar {
@@ -523,14 +548,14 @@ body {
   }
 
   /*
-   * 詳細画面で流している間（player-stage.tsx が印を付ける）は、YouTube のアプリの動画の画面と同じく、
+   * 動画の画面（動画の置き場所がある画面）では、YouTube のアプリの動画の画面と同じく、
    * ヘッダーと下のタブを出さない。動画は画面の上に固定され、下の再生の帯はタブの分だけ下へずれる
    */
-  html[data-watch] .chrome-header,
-  html[data-watch] .chrome-tabs {
+  html:has([data-stage-video]) .chrome-header,
+  html:has([data-stage-video]) .chrome-tabs {
     display: none;
   }
-  html[data-watch] .chrome-bottom {
+  html:has([data-stage-video]) .chrome-bottom {
     margin-bottom: calc(var(--spacing-tabs) * -1);
   }
 
@@ -538,13 +563,16 @@ body {
    * 再生の帯が出ているあいだは、帯とタブを一枚の板に見せる。タブの上の角と上の線を消し、帯の下の端に付ける。
    * タブが隠れているあいだは、帯だけで角の丸い板にする
    */
-  html:is([data-player='slot'], [data-player='dock']):not([data-chrome='hidden'], [data-watch])
+  html:is([data-player='slot'], [data-player='dock']):not(
+      [data-chrome='hidden'],
+      :has([data-stage-video])
+    )
     .chrome-tabs {
     border-top-color: transparent;
     border-top-left-radius: 0;
     border-top-right-radius: 0;
   }
-  html:is([data-chrome='hidden'], [data-watch]) .chrome-bar {
+  html:is([data-chrome='hidden'], :has([data-stage-video])) .chrome-bar {
     border-bottom-width: 1px;
     border-bottom-left-radius: var(--radius-2xl);
     border-bottom-right-radius: var(--radius-2xl);
@@ -794,10 +822,12 @@ body {
 
 /*
  * 画面の下に浮かせた板の置き場所（画面の下からの高さ）。寸法は @theme の名前から組み立て、数字を書かない。
- * 板どうしと画面の端の間はどれも gutter。印は PlayerProvider（data-player）・player-stage.tsx（data-watch）・scroll-chrome.tsx（data-chrome）が付ける。
+ * 板どうしと画面の端の間はどれも gutter。印は PlayerProvider（data-player）・scroll-chrome.tsx（data-chrome）が付ける。
+ * 動画の画面かは、動画の置き場所（player-stage.tsx の data-stage-video）がページにあるかで見る（:has）。サーバーの HTML に最初から
+ * あるので、部品が動き出す前から効く。前は動き出してから html に印（data-watch）を付けていて、上の帯が遅れて消え、本文が跳ねた（2026-12-30）。
  *
  * - --tabs: 板を置くときに数える下のタブの高さ。タブを隠すときは板ごと .chrome-bottom の margin でずらすので、ここは変えない
- * - --tabs-shown: 本文の下の余白と知らせの高さで数えるタブの高さ。動画の画面（data-watch）ではタブを出さない
+ * - --tabs-shown: 本文の下の余白と知らせの高さで数えるタブの高さ。動画の画面ではタブを出さない
  * - --tabs-now: いま見えているタブの高さ。スクロールで隠れているあいだ（data-chrome）も 0。窓の上に積む板の高さで数える
  */
 @property --toast-bottom {
@@ -823,9 +853,9 @@ body {
   --bottom-edge: calc(var(--spacing-gutter) + var(--tabs-shown));
 }
 @variant max-md {
-  /* --bottom-edge はここで 0 にしない。:root[data-watch] は html[data-player='slot'] より詳細度が高く、
+  /* --bottom-edge はここで 0 にしない。:root:has([data-stage-video]) は html[data-player='slot'] より詳細度が高く、
      流しているあいだの再生の帯の分まで消して、一覧の最後が帯の裏に隠れた */
-  :root[data-watch] {
+  :root:has([data-stage-video]) {
     --tabs-shown: 0px;
     --tabs-now: 0px;
   }
@@ -901,7 +931,7 @@ html[data-player='dock'] {
   --panel-max: var(--max-height-panel);
 }
 @variant max-md {
-  :root[data-watch] {
+  :root:has([data-stage-video]) {
     --panel-max: calc(100dvh - var(--video-full) - var(--above-bar) - var(--spacing-gutter));
   }
 }
@@ -950,19 +980,19 @@ html:is([data-player='slot'], [data-player='dock']) {
   --veil-bottom: calc(var(--spacing-gutter) + var(--tabs-now) + var(--spacing-bar));
 }
 @variant max-md {
-  :root:is([data-chrome='hidden'], [data-watch]) {
+  :root:is([data-chrome='hidden'], :has([data-stage-video])) {
     --veil-top: 0px;
   }
   /* 動画の画面では、動画の下に操作の帯（player-stage.tsx の StageControls。帯が data-stage-controls を付ける）が
      出ているときだけ覆う。いつも覆うと、帯の出ていない画面の頭で、動画のすぐ下の本文まで薄くなった（2026-10-11 に本人が指摘）。
      覆い方はほかの板と同じで、動画と帯のすき間を隠しきり、帯の後ろで透かす。
      帯が出ていないあいだも始まりを動画の下端に置いておき、帯が出たら下へ伸ばす */
-  :root[data-watch] {
+  :root:has([data-stage-video]) {
     --veil-offset-top: var(--video-full);
     --veil-solid-top: var(--video-full);
     --veil-top: var(--video-full);
   }
-  :root[data-watch][data-stage-controls] {
+  :root:has([data-stage-video])[data-stage-controls] {
     --veil-solid-top: var(--stage-controls-top);
     --veil-top: calc(var(--stage-controls-top) + var(--spacing-stage-controls));
   }
@@ -982,7 +1012,7 @@ html:is([data-player='slot'], [data-player='dock']) {
    下は再生の帯が出ているかに関わらず帯の上端にする。一覧から押して移ったときは、行へ送る時点で帯の印（data-player）が
    まだ付いておらず、--bottom-edge だと帯の分だけ下にずれた */
 @variant max-md {
-  :root[data-watch] {
+  :root:has([data-stage-video]) {
     scroll-padding-top: var(--below-stage-controls);
     scroll-padding-bottom: var(--bar-top);
   }

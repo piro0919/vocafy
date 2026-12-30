@@ -64,19 +64,12 @@ export function PlayerStage({
     return () => setSlot(null);
   }, [on, setSlot]);
 
-  // スマホでヘッダーと下のタブを隠す印（globals.css）。流しているかどうかに関わらず、この画面にいる間ずっと付ける
-  useLayoutEffect(() => {
-    document.documentElement.dataset.watch = '';
-    return () => {
-      delete document.documentElement.dataset.watch;
-    };
-  }, []);
-
   return (
     <>
       {/* スマホで固定したぶん、本文が動画の下に潜らないよう、同じ高さの空きを置く */}
       <div aria-hidden className="h-(--stage-spacer) md:hidden" />
-      {/* data-stage-video は、共有の板が動画に重ならないよう測る目印（share-menu.tsx の fitMenu） */}
+      {/* data-stage-video は、スマホでヘッダーと下のタブを隠す目印（globals.css。この要素がページにあるあいだ隠す）と、
+          共有の板が動画に重ならないよう測る目印（share-menu.tsx の fitMenu） */}
       <div
         data-stage-video
         className="max-md:fixed max-md:inset-x-0 max-md:top-0 max-md:z-tabs max-md:bg-background"

@@ -184,17 +184,21 @@ export function PlayerBar({ item, open }: { item: QueueItem | null; open: boolea
         </div>
 
         {/*
-          スマホの動画の画面（ボカロPの画面など。html の data-watch）のあいだは、× の代わりに縮めるボタンを出す。
+          スマホの動画の画面（ボカロPの画面など。globals.css と同じく data-stage-video で見分ける）のあいだは、× の代わりに縮めるボタンを出す。
           押すと前の画面に戻り、動画は右下の窓に縮む（YouTube のアプリの動画の画面の左上の矢印と同じ役目）。
           帯に足すと曲名が削られるので、入れ替える。閉じたいときは、縮めたあとの窓か帯の × で閉じる
         */}
-        <BarButton label={t.close} onClick={close} className="max-md:[[data-watch]_&]:hidden">
+        <BarButton
+          label={t.close}
+          onClick={close}
+          className="max-md:[html:has([data-stage-video])_&]:hidden"
+        >
           <Icon name="close" />
         </BarButton>
         <BarButton
           label={t.shrink}
           onClick={() => leave(router)}
-          className="md:hidden [html:not([data-watch])_&]:hidden"
+          className="md:hidden [html:not(:has([data-stage-video]))_&]:hidden"
         >
           <Icon name="down" />
         </BarButton>

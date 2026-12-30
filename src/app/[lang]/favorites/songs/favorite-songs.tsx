@@ -1,5 +1,6 @@
 'use client';
 
+import { useCallback } from 'react';
 import { Icon } from '@/components/icon';
 import { StagePlayButton } from '@/components/player-stage';
 import { SongShare } from '@/components/share-menu';
@@ -42,7 +43,13 @@ export function FavoriteSongs() {
   const here = useTakeOver(songs, FAVORITES);
   const t = useText(TEXT);
   const terms = useText(TERMS);
-  const play = (at: number) => songs.length > 0 && playQueue(songs, at, FAVORITES);
+  // 一覧（SortableSongList）に渡すので、変わらない関数にする
+  const play = useCallback(
+    (at: number) => {
+      if (songs.length > 0) playQueue(songs, at, FAVORITES);
+    },
+    [playQueue, songs],
+  );
   // 「再生」は並びのどこかから（play-order.ts の playStart）
   const playAny = () => play(playStart(songs.length, true));
 
@@ -78,7 +85,7 @@ export function FavoriteSongs() {
           {t.emptyAfter}
         </p>
       ) : (
-        <SortableSongList songs={songs} onOpen={(i) => play(i)} />
+        <SortableSongList songs={songs} onOpen={play} />
       )}
     </StageLayout>
   );

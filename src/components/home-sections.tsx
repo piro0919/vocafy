@@ -327,8 +327,9 @@ function MixTile({
         sizes={RESPONSIVE_SIZES.mixTile}
         className="object-cover group-hover:scale-105"
       />
+      {/* 指で操作する端末では、流している曲のほかは題名を見せる場面が無いので、置かない（置くと書体だけ読み込まれる） */}
       <span
-        className={`absolute inset-x-0 bottom-0 flex items-center gap-1 bg-linear-to-t from-black/75 to-transparent px-2 pt-5 pb-1.5 text-left text-xs font-bold text-white transition-opacity duration-react ${active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+        className={`absolute inset-x-0 bottom-0 flex items-center gap-1 bg-linear-to-t from-black/75 to-transparent px-2 pt-5 pb-1.5 text-left text-xs font-bold text-white transition-opacity duration-react ${active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 [@media(hover:none)]:hidden'}`}
       >
         <span className="min-w-0 truncate">{title}</span>
         {active && <Bars playing={playing} />}

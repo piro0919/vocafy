@@ -3,7 +3,7 @@ import { expect, test } from './fixtures';
 
 /**
  * スマホとタブレットの動画の画面（ボカロPの画面など）で、上に固定した動画・下の再生の帯と本文が重ならないことを、位置で確かめる。
- * 位置は html の印（data-watch・data-player など）と globals.css の変数の掛け合わせで決まり、組み合わせを1つ誤ると、
+ * 位置は html の印（data-player など）・動画の置き場所があるか（data-stage-video）と globals.css の変数の掛け合わせで決まり、組み合わせを1つ誤ると、
  * 見た目で気づくまで分からない（2026-10-13 に3件続いた: 最後の曲が帯の裏に隠れる・iPad の幅で題名が動画に接する・
  * 流している行へ送ると動画の裏に寄る）。
  *
@@ -47,7 +47,7 @@ for (const { width, height } of SIZES) {
     await page.goto('/producers/45');
     await page.getByRole('button', { name: 'このボカロPの曲を再生' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-player', 'slot');
-    await expect(page.locator('html')).toHaveAttribute('data-watch', '');
+    await expect(page.locator('.chrome-header')).toBeHidden();
 
     // 開いたとき: 題名は動画の下にある。押す前に Playwright がボタンを見える所へスクロールするので、先頭へ戻してから測る
     await page.evaluate(() => window.scrollTo(0, 0));

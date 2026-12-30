@@ -1,7 +1,7 @@
 'use client';
 
 import { SongTitleText, useSongTitle } from '@/components/display-names';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { QueueItem, Song } from '@/lib/catalog';
 import { glideWindowTo } from '@/lib/motion';
 import { NO_RESTORE } from '@/lib/no-restore';
@@ -80,10 +80,6 @@ export function ProducerPlayer({
   const { current, playing, owner, playQueue, takeOver, toggle, skipsNiconico, shuffle } =
     usePlayer();
   const t = useText(TEXT);
-  const terms = useText(TERMS);
-  const dateLabel = (iso: string) =>
-    terms.date(yearOf(iso), Number(monthOf(iso)), Number(dayOf(iso)));
-  const voices = useVoiceNames();
   const songTitle = useSongTitle();
   const to = useLocalize();
   // 動画をここに大きく出すのは、この人の曲の並びを流しているときだけ。お気に入りの並び・一覧の「再生」の並びのまま
@@ -92,7 +88,7 @@ export function ProducerPlayer({
   const page = useMemo(() => ({ kind: 'producer' as const, producerId }), [producerId]);
   const here = useTakeOver(queue, page);
   // 流せる曲。ニコニコにしか本家が無い曲もニコニコで流せるが、表紙の取れていない曲は流さない
-  const playable = new Map(queue.map((q) => [q.songId, q]));
+  const playable = useMemo(() => new Map(queue.map((q) => [q.songId, q])), [queue]);
   // ニコニコの曲の行が見えているあいだ、埋め込みを先に読み込んでおく（iPad・iPhone だけ）
   const list = useRef<HTMLOListElement>(null);
   usePreload(list, songs);
@@ -125,18 +121,24 @@ export function ProducerPlayer({
     document.getElementById(`song-${current.songId}`)?.scrollIntoView({ block: 'center' });
   }, [here, current, owner.kind, queue, takeOver, page]);
 
-  const start = (songId?: number) =>
-    playQueue(
-      queue,
-      songId
-        ? Math.max(
-            0,
-            queue.findIndex((q) => q.songId === songId),
-          )
-        : // 先頭はこの人の最新曲なので、ランダムのときだけどこかから（play-order.ts の playStart）
-          playStart(queue.length, shuffle),
-      page,
-    );
+  // 行（SongRow）に渡すので、変わらない関数にする
+  const playSong = useCallback(
+    (songId: number) =>
+      playQueue(
+        queue,
+        Math.max(
+          0,
+          queue.findIndex((q) => q.songId === songId),
+        ),
+        page,
+      ),
+    [playQueue, queue, page],
+  );
+  const start = (songId?: number) => {
+    if (songId) playSong(songId);
+    // 先頭はこの人の最新曲なので、ランダムのときだけどこかから（play-order.ts の playStart）
+    else playQueue(queue, playStart(queue.length, shuffle), page);
+  };
 
   // 共有するのは、この人の曲を流しているときはその曲、それ以外はこの人。曲つきのリンクは、曲名を題名と共有の絵に入れた住所
   // （songs/[songId]/page.tsx）。住所の元はブラウザの側で決める（作り置きのページにサーバーの住所を焼き込まない）
@@ -174,51 +176,18 @@ export function ProducerPlayer({
         <ol ref={list} className="-mx-3">
           {songs.map((song, i) => {
             const active = here && current?.songId === song.id;
-            const marked = active || linkedItem?.songId === song.id;
-            const item = playable.get(song.id);
             return (
-              <li
+              <SongRow
                 key={song.id}
-                id={`song-${song.id}`}
-                data-preload={item?.service === 'niconico' ? item.videoId : undefined}
-                className={`group flex items-center rounded-md border pr-1 transition-colors duration-react ${
-                  marked
-                    ? 'border-line/60 bg-glass'
-                    : item
-                      ? 'border-transparent hover:bg-hover'
-                      : 'border-transparent'
-                }`}
-              >
-                <button
-                  type="button"
-                  disabled={!item}
-                  {...NO_RESTORE}
-                  title={item ? undefined : t.unplayable}
-                  onClick={() => item && start(song.id)}
-                  className="flex min-w-0 flex-1 items-center gap-4 px-3 py-2 text-left disabled:cursor-default disabled:text-muted/50"
-                >
-                  <span className="flex w-6 shrink-0 justify-end text-sm tabular-nums text-muted">
-                    {active ? <Bars playing={playing} /> : i + 1}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    {/* 曲名と補足の字は、ほかの曲の行（SongItem）と同じ 14px の太字と 12px の灰色 */}
-                    <Marquee
-                      active={active}
-                      className="text-sm font-bold"
-                      text={songTitle(song).main}
-                    >
-                      <SongTitleText song={song} />
-                    </Marquee>
-                    {/* 歌声と投稿日。再生中の行だけ、収まらなければ曲名と同じく流す（ほかの行は末尾を切る） */}
-                    <Marquee active={active} className="text-xs text-muted">
-                      {song.vocalists.map(voices.name).join('・') +
-                        (song.publishedOn ? ` ・ ${dateLabel(song.publishedOn)}` : '')}
-                    </Marquee>
-                  </span>
-                </button>
-                {skipsNiconico && item?.service === 'niconico' && <NoAutoplay />}
-                {item && <FavoriteButton song={item} quiet />}
-              </li>
+                song={song}
+                item={playable.get(song.id)}
+                number={i + 1}
+                active={active}
+                playing={active && playing}
+                marked={active || linkedItem?.songId === song.id}
+                skipsNiconico={skipsNiconico}
+                onPlay={playSong}
+              />
             );
           })}
         </ol>
@@ -226,6 +195,81 @@ export function ProducerPlayer({
     </StageLayout>
   );
 }
+
+/**
+ * 一覧の1曲。渡す値が変わった行だけを描き直す（memo）。前は一覧の中に直に書いていて、曲を押すたびに全曲の行を描き直し、
+ * 265曲の DECO＊27 の画面では、スマホ相当の遅さで押してから反応するまで 0.3 秒ほどかかった（2026-12-30）。
+ * プレイヤーの状態（usePlayer）はここでは読まない。読むと、親が渡す値に関わらず全部の行が描き直される
+ */
+const SongRow = memo(function SongRow({
+  song,
+  item,
+  number,
+  active,
+  playing,
+  marked,
+  skipsNiconico,
+  onPlay,
+}: {
+  song: Song;
+  /** 流すのに要る情報。流せない曲には無い */
+  item: QueueItem | undefined;
+  number: number;
+  /** この画面の並びで流している曲か */
+  active: boolean;
+  /** 流している曲で、いま鳴っているか。ほかの行ではいつも false（true にすると、一時停止のたびに全部の行が描き直される） */
+  playing: boolean;
+  /** 目立たせるか（流している曲と、共有されたリンクの曲） */
+  marked: boolean;
+  skipsNiconico: boolean;
+  onPlay: (songId: number) => void;
+}) {
+  const t = useText(TEXT);
+  const terms = useText(TERMS);
+  const dateLabel = (iso: string) =>
+    terms.date(yearOf(iso), Number(monthOf(iso)), Number(dayOf(iso)));
+  const voices = useVoiceNames();
+  const songTitle = useSongTitle();
+  return (
+    <li
+      id={`song-${song.id}`}
+      data-preload={item?.service === 'niconico' ? item.videoId : undefined}
+      className={`group song-row song-row-text flex items-center rounded-md border pr-1 transition-colors duration-react ${
+        marked
+          ? 'border-line/60 bg-glass'
+          : item
+            ? 'border-transparent hover:bg-hover'
+            : 'border-transparent'
+      }`}
+    >
+      <button
+        type="button"
+        disabled={!item}
+        {...NO_RESTORE}
+        title={item ? undefined : t.unplayable}
+        onClick={() => item && onPlay(song.id)}
+        className="flex min-w-0 flex-1 items-center gap-4 px-3 py-2 text-left disabled:cursor-default disabled:text-muted/50"
+      >
+        <span className="flex w-6 shrink-0 justify-end text-sm tabular-nums text-muted">
+          {active ? <Bars playing={playing} /> : number}
+        </span>
+        <span className="min-w-0 flex-1">
+          {/* 曲名と補足の字は、ほかの曲の行（SongItem）と同じ 14px の太字と 12px の灰色 */}
+          <Marquee active={active} className="text-sm font-bold" text={songTitle(song).main}>
+            <SongTitleText song={song} />
+          </Marquee>
+          {/* 歌声と投稿日。再生中の行だけ、収まらなければ曲名と同じく流す（ほかの行は末尾を切る） */}
+          <Marquee active={active} className="text-xs text-muted">
+            {song.vocalists.map(voices.name).join('・') +
+              (song.publishedOn ? ` ・ ${dateLabel(song.publishedOn)}` : '')}
+          </Marquee>
+        </span>
+      </button>
+      {skipsNiconico && item?.service === 'niconico' && <NoAutoplay />}
+      {item && <FavoriteButton song={item} quiet />}
+    </li>
+  );
+});
 
 /** これより曲の多い人だけ、一覧の上に年の札を出す */
 const YEAR_JUMP_MIN = 100;

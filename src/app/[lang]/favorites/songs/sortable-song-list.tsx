@@ -20,7 +20,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import type { SyntheticEvent } from 'react';
+import { memo, type SyntheticEvent } from 'react';
 import { EASE_OUT, MOTION } from '@/lib/motion';
 import { Icon } from '@/components/icon';
 import { SongItem } from '@/components/song-list';
@@ -57,9 +57,10 @@ const TEXT = defineText({
  * パソコンは行のどこでも、押したまま動かすとつかめる（押してすぐ離せば流れる。Spotify のパソコン版と同じ）。
  * スマホは各行の右端の取っ手だけ。行をなぞると画面が流れ、長押しでつかむ形は見ても分からないうえ、
  * iPhone の長押しの文字選択ともぶつかるため。
- * キーボードでは、取っ手で Space を押してから上下の矢印で動かし、もう一度 Space で置く
+ * キーボードでは、取っ手で Space を押してから上下の矢印で動かし、もう一度 Space で置く。
+ * 曲と並びが変わらなければ描き直さない（memo）。曲を押すたびに全部の行を描き直すと、曲が多いときに反応が遅れた
  */
-export function SortableSongList({
+export const SortableSongList = memo(function SortableSongList({
   songs,
   onOpen,
 }: {
@@ -120,7 +121,7 @@ export function SortableSongList({
       </SortableContext>
     </DndContext>
   );
-}
+});
 
 function SortableSong({
   song,

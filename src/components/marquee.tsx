@@ -34,16 +34,19 @@ export function Marquee({
   const first = useRef<HTMLSpanElement>(null);
   const copy = useRef<HTMLSpanElement>(null);
   // 収まらずに回しているか。回すあいだだけ写しを置く（いつも置くと、収まる文字まで二重に読まれる）
-  const [loop, setLoop] = useState(false);
+  const [over, setOver] = useState(false);
+  const loop = active && over;
 
-  // 収まるかを測る。写しは測る相手に入れない
+  // 収まるかを測る。写しは測る相手に入れない。流さない文字は測らない。測ると、画面の外の行（globals.css の song-row）まで
+  // ブラウザに描かせ、見えていない字の書体を読み込ませる
   useEffect(() => {
+    if (!active) return;
     const outer = box.current;
     const head = first.current;
     if (!outer || !head) return;
     const measure = () => {
-      const over = head.getBoundingClientRect().width - outer.clientWidth;
-      setLoop(active && over > 1 && !prefersReducedMotion());
+      const excess = head.getBoundingClientRect().width - outer.clientWidth;
+      setOver(excess > 1 && !prefersReducedMotion());
     };
     measure();
     const observer = new ResizeObserver(measure);

@@ -68,7 +68,12 @@ function Heart({ on, beat, size }: { on: boolean; beat: number; size: string }) 
         className={`${size} ${beat === 0 ? '' : on ? 'animate-heart-pop' : 'animate-heart-unpop'}`}
       />
       {beat > 0 && on && (
-        <span aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center">
+        // data-heart-notes は、音符が行の外まで舞えるようにする目印（globals.css の song-row）
+        <span
+          aria-hidden
+          data-heart-notes
+          className="pointer-events-none absolute inset-0 grid place-items-center"
+        >
           {NOTES.map(({ angle, tilt, beamed }, i) => (
             <span
               key={angle}

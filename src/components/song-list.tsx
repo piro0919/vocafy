@@ -1,7 +1,7 @@
 'use client';
 
 import type { QueueItem } from '@/lib/catalog';
-import { type ReactNode, useRef } from 'react';
+import { memo, type ReactNode, type RefObject, useCallback, useLayoutEffect, useRef } from 'react';
 import { useRouter, useText } from '@/i18n/navigation';
 import { defineText } from '@/i18n/text';
 import { toast } from 'sonner';
@@ -90,16 +90,66 @@ export function SongItem({
   const { current, playing, skipsNiconico } = usePlayer();
   const active = current?.songId === song.songId;
   const row = useRef<HTMLDivElement>(null);
+  // ニコニコの曲は、行が見えているあいだ埋め込みを先に読み込んでおく（iPad・iPhone だけ）
+  usePreload(row, song.videoId);
+  // 呼ぶ側は押したときの動きを描くたびに作り直すので、中身（SongItemRow）には変わらない関数を渡し、押したときに最新のものを呼ぶ
+  const latest = useRef(onOpen);
+  useLayoutEffect(() => {
+    latest.current = onOpen;
+  }, [onOpen]);
+  const openLatest = useCallback(() => latest.current(), []);
+  return (
+    <SongItemRow
+      row={row}
+      song={song}
+      eager={eager}
+      active={active}
+      playing={active && playing}
+      noAutoplay={skipsNiconico && song.service === 'niconico'}
+      onOpen={openLatest}
+      handle={handle}
+      meta={meta}
+      favorite={favorite}
+    />
+  );
+}
+
+/**
+ * SongItem の中身。渡す値が変わった行だけを描き直す（memo）。プレイヤーの状態を読む SongItem は曲が替わるたびに全部の行で
+ * 呼ばれるので、中身まで描くと、曲の多い一覧（お気に入りの曲など）で押してから反応するまでが遅くなった（2026-12-30）
+ */
+const SongItemRow = memo(function SongItemRow({
+  row,
+  song,
+  eager,
+  active,
+  playing,
+  noAutoplay,
+  onOpen,
+  handle,
+  meta,
+  favorite,
+}: {
+  row: RefObject<HTMLDivElement | null>;
+  song: QueueItem;
+  eager: boolean;
+  active: boolean;
+  /** 流している曲で、いま鳴っているか。ほかの行ではいつも false */
+  playing: boolean;
+  noAutoplay: boolean;
+  onOpen: () => void;
+  handle: ReactNode;
+  meta: ReactNode;
+  favorite: boolean;
+}) {
   const voices = useVoiceNames();
   const producerName = useProducerName();
   const title = useSongTitle()(song);
-  // ニコニコの曲は、行が見えているあいだ埋め込みを先に読み込んでおく（iPad・iPhone だけ）
-  usePreload(row, song.videoId);
   return (
     <div
       ref={row}
       data-preload={song.service === 'niconico' ? song.videoId : undefined}
-      className={`group flex min-w-0 snap-start items-center rounded-md border pr-1 transition-colors duration-react ${active ? 'border-line/60 bg-glass' : 'border-transparent hover:bg-hover'}`}
+      className={`group song-row song-row-cover flex min-w-0 snap-start items-center rounded-md border pr-1 transition-colors duration-react ${active ? 'border-line/60 bg-glass' : 'border-transparent hover:bg-hover'}`}
     >
       <button
         type="button"
@@ -128,12 +178,12 @@ export function SongItem({
         </span>
         {meta}
       </button>
-      {skipsNiconico && song.service === 'niconico' && <NoAutoplay />}
+      {noAutoplay && <NoAutoplay />}
       {favorite && <FavoriteButton song={song} quiet />}
       {handle}
     </div>
   );
-}
+});
 
 /** 曲を押したときの動き。その1曲を流し始めてから、その曲のボカロPの画面へ移る（SongList の説明のとおり） */
 export function useOpenSong() {

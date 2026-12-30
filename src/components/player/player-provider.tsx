@@ -416,6 +416,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [commit, setOwner, playbackRef],
   );
 
+  // 曲の行（producer-player.tsx の SongRow など）が受け取るので、変わらない関数にする。描くたびに作り直すと、
+  // 曲を押すたびに全曲の行が描き直された（2026-12-30）
+  const playQueue = useCallback(
+    (items: QueueItem[], start: number, nextOwner: Owner, moving?: boolean) => {
+      load(items, start, nextOwner);
+      // 移る先の画面の置き場所ができるまで待つ（playAll の moving と同じ）。待たないと、移るまでの一瞬だけ右下の窓に出て、
+      // 着いてから大きな置き場所へ移る動きが見えた
+      if (moving) awaitSlot();
+    },
+    [load, awaitSlot],
+  );
+
   const playAll = useCallback(
     (
       items: QueueItem[],
@@ -635,12 +647,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       shuffle: playback.shuffle,
       toggleRepeat,
       toggleShuffle,
-      playQueue: (items, start, nextOwner, moving) => {
-        load(items, start, nextOwner);
-        // 移る先の画面の置き場所ができるまで待つ（playAll の moving と同じ）。待たないと、移るまでの一瞬だけ右下の窓に出て、
-        // 着いてから大きな置き場所へ移る動きが見えた
-        if (moving) awaitSlot();
-      },
+      playQueue,
       takeOver,
       playAll,
       startRadio,
@@ -712,7 +719,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       playerRef,
       resumable,
       resume,
-      awaitSlot,
+      playQueue,
       queue,
       index,
       current,
