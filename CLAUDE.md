@@ -130,6 +130,10 @@ pnpm dev -p 3100
 
 詳細は [docs/decisions.md](docs/decisions.md)。並べ方・対象・収録・再生・線・トップ・年や歌声の画面・英語対応など、機能を変える前に読む。
 
+## 守りの前提
+
+何を守り、だれを攻め手と見て、何を受け入れているかは [docs/SECURITY.md](docs/SECURITY.md)。ログイン・権限・受け口・AI に渡すものを変える前と、安全の見直しの前に読む。
+
 ## 見た目
 
 詳細は [docs/design.md](docs/design.md)。色・動き・ボタン・板・アイコン・歌声の絵など、見た目を変える前に読む。
